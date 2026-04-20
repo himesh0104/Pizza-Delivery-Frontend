@@ -1,154 +1,131 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import { useAuth } from '../context/AuthContext'
-import './RegisterPage.css'
+import { useNavigate, Link } from 'react-router-dom'
 
-function RegisterPage() {
-  const navigate = useNavigate()
-  const { register } = useAuth()
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    password: '',
-    phone: '',
-    confirmPassword: ''
-  })
+export default function RegisterPage() {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [phone, setPhone] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
-  const handleChange = (e) => {
-    const { name, value } = e.target
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value
-    }))
-  }
+  const { register } = useAuth()
+  const navigate = useNavigate()
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setError('')
-
-    if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match')
-      return
-    }
-
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters')
-      return
-    }
-
     setLoading(true)
-
-    try {
-      const result = await register(
-        formData.name,
-        formData.email,
-        formData.password,
-        formData.phone
-      )
-      if (result.success) {
-        navigate('/')
-      } else {
-        setError(result.error || 'Registration failed')
-      }
-    } catch (err) {
-      setError(err.message || 'Registration failed')
-    } finally {
-      setLoading(false)
+    setError('')
+    const result = await register(name, email, password, phone)
+    setLoading(false)
+    if (result.success) {
+      navigate('/')
+    } else {
+      setError(result.error || 'Registration failed')
     }
   }
 
   return (
-    <div className="register-page">
-      <div className="container">
-        <div className="register-form-container">
-          <h1>Create Your Account</h1>
-          
-          {error && <div className="error-message">{error}</div>}
+    <div className="min-h-screen bg-cream flex">
+      {/* Left - Image */}
+      <div className="hidden lg:block lg:w-1/2 relative">
+        <img
+          src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1200&q=80"
+          alt="Restaurant ambience"
+          className="img-cover"
+        />
+        <div className="absolute inset-0 bg-charcoal/30" />
+        <div className="absolute bottom-12 left-12 right-12">
+          <p className="font-script text-gold-light text-xl mb-2">Join the family</p>
+          <p className="font-serif text-4xl text-white">Si Nonna's</p>
+        </div>
+      </div>
 
-          <form onSubmit={handleSubmit} className="register-form">
-            <div className="form-group">
-              <label htmlFor="name">Full Name</label>
+      {/* Right - Form */}
+      <div className="flex-1 flex items-center justify-center px-6 py-12">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8 }}
+          className="w-full max-w-sm"
+        >
+          <Link to="/" className="inline-block mb-12">
+            <span className="font-serif text-2xl">Si Nonna's</span>
+          </Link>
+
+          <h1 className="font-serif text-3xl mb-2">Create Account</h1>
+          <p className="text-charcoal/50 text-sm mb-8">Join our family. A seat at Nonna's table awaits.</p>
+
+          {error && (
+            <div className="mb-6 p-3 bg-red-50 border border-red-200 text-red-700 text-sm">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs tracking-[0.15em] uppercase text-charcoal/40 mb-2">Name</label>
               <input
                 type="text"
-                id="name"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                placeholder="Your full name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
                 required
+                className="w-full px-4 py-3 bg-transparent border border-charcoal/15 text-charcoal text-sm focus:border-olive focus:outline-none transition-colors"
+                placeholder="Your name"
               />
             </div>
-
-            <div className="form-group">
-              <label htmlFor="email">Email</label>
+            <div>
+              <label className="block text-xs tracking-[0.15em] uppercase text-charcoal/40 mb-2">Email</label>
               <input
                 type="email"
-                id="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="your@email.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 required
+                className="w-full px-4 py-3 bg-transparent border border-charcoal/15 text-charcoal text-sm focus:border-olive focus:outline-none transition-colors"
+                placeholder="your@email.com"
               />
             </div>
-
-            <div className="form-group">
-              <label htmlFor="phone">Phone Number</label>
+            <div>
+              <label className="block text-xs tracking-[0.15em] uppercase text-charcoal/40 mb-2">Phone</label>
               <input
                 type="tel"
-                id="phone"
-                name="phone"
-                value={formData.phone}
-                onChange={handleChange}
-                placeholder="Your phone number"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
                 required
+                className="w-full px-4 py-3 bg-transparent border border-charcoal/15 text-charcoal text-sm focus:border-olive focus:outline-none transition-colors"
+                placeholder="+91 98765 43210"
               />
             </div>
-
-            <div className="form-group">
-              <label htmlFor="password">Password</label>
+            <div>
+              <label className="block text-xs tracking-[0.15em] uppercase text-charcoal/40 mb-2">Password</label>
               <input
                 type="password"
-                id="password"
-                name="password"
-                value={formData.password}
-                onChange={handleChange}
-                placeholder="At least 6 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 required
+                minLength={6}
+                className="w-full px-4 py-3 bg-transparent border border-charcoal/15 text-charcoal text-sm focus:border-olive focus:outline-none transition-colors"
+                placeholder="••••••••"
               />
             </div>
-
-            <div className="form-group">
-              <label htmlFor="confirmPassword">Confirm Password</label>
-              <input
-                type="password"
-                id="confirmPassword"
-                name="confirmPassword"
-                value={formData.confirmPassword}
-                onChange={handleChange}
-                placeholder="Confirm your password"
-                required
-              />
-            </div>
-
             <button
               type="submit"
-              className="btn btn-primary btn-large"
               disabled={loading}
+              className="w-full btn-primary justify-center py-4 disabled:opacity-50"
             >
-              {loading ? 'Creating Account...' : 'Create Account'}
+              {loading ? 'Creating Account...' : 'Join the Family'}
             </button>
           </form>
 
-          <p className="login-link">
-            Already have an account? <Link to="/login">Login here</Link>
+          <p className="mt-8 text-center text-sm text-charcoal/40">
+            Already a member?{' '}
+            <Link to="/login" className="text-olive hover:text-charcoal transition-colors underline underline-offset-4">
+              Sign in
+            </Link>
           </p>
-        </div>
+        </motion.div>
       </div>
     </div>
   )
 }
-
-export default RegisterPage

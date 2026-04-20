@@ -1,41 +1,57 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
-import Header from './components/Header'
+import { useState, useCallback } from 'react'
+import Navbar from './components/Navbar'
 import Footer from './components/Footer'
-import LandingPage from './pages/LandingPage'
-import UserDashboard from './pages/UserDashboard'
-import PizzaCustomization from './pages/PizzaCustomization'
-import CartPage from './pages/CartPage'
-import CheckoutPage from './pages/CheckoutPage'
+import GrainOverlay from './components/GrainOverlay'
+import CartDrawer from './components/CartDrawer'
+import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
-import './App.css'
 
-function App() {
+function AppContent() {
+  const [cartOpen, setCartOpen] = useState(false)
+
+  const handleAddToCart = useCallback((item) => {
+    // For now, open the cart drawer when an item is added
+    // In a full integration, this would call the cart context's addToCart
+    setCartOpen(true)
+  }, [])
+
+  return (
+    <Router>
+      <GrainOverlay />
+      <Routes>
+        {/* Auth pages — standalone layout (no navbar/footer) */}
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+
+        {/* Main site — with navbar + footer */}
+        <Route
+          path="*"
+          element={
+            <>
+              <Navbar onCartOpen={() => setCartOpen(true)} />
+              <main>
+                <HomePage onAddToCart={handleAddToCart} />
+              </main>
+              <Footer />
+            </>
+          }
+        />
+      </Routes>
+      <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} />
+    </Router>
+  )
+}
+
+export default function App() {
   return (
     <AuthProvider>
       <CartProvider>
-        <Router>
-          <div className="app">
-            <Header />
-            <main className="main-content">
-              <Routes>
-                <Route path="/" element={<LandingPage />} />
-                <Route path="/dashboard" element={<UserDashboard />} />
-                <Route path="/pizza/:id" element={<PizzaCustomization />} />
-                <Route path="/cart" element={<CartPage />} />
-                <Route path="/checkout" element={<CheckoutPage />} />
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/register" element={<RegisterPage />} />
-              </Routes>
-            </main>
-            <Footer />
-          </div>
-        </Router>
+        <AppContent />
       </CartProvider>
     </AuthProvider>
   )
 }
-
-export default App
