@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Link } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
 
@@ -65,12 +66,17 @@ export default function Navbar({ onCartOpen }) {
 
             {/* Auth */}
             {isAuthenticated ? (
-              <button
-                onClick={logout}
-                className="text-sm tracking-[0.1em] uppercase text-charcoal/50 hover:text-charcoal transition-colors"
-              >
-                Logout
-              </button>
+              <>
+                <Link to="/orders" className="text-sm tracking-[0.1em] uppercase text-charcoal/50 hover:text-charcoal transition-colors">
+                  Orders
+                </Link>
+                <button
+                  onClick={logout}
+                  className="text-sm tracking-[0.1em] uppercase text-charcoal/50 hover:text-charcoal transition-colors"
+                >
+                  Logout
+                </button>
+              </>
             ) : (
               <a
                 href="/login"

@@ -1,20 +1,21 @@
 import React, { createContext, useState, useEffect, useCallback } from 'react'
 import { api } from '../api/client'
+import { useAuth } from './AuthContext'
 
 export const CartContext = createContext()
 
 export function CartProvider({ children }) {
+  const { token, isAuthenticated } = useAuth()
   const [cart, setCart] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
-  const token = localStorage.getItem('authToken')
 
-  // Fetch cart on mount and when token changes
+  // Fetch cart on mount and when authentication changes
   useEffect(() => {
-    if (token) {
+    if (token && isAuthenticated) {
       fetchCart()
     }
-  }, [token])
+  }, [token, isAuthenticated])
 
   const fetchCart = useCallback(async () => {
     if (!token) return
@@ -24,8 +25,15 @@ export function CartProvider({ children }) {
       const res = await api.getCart(token)
       setCart(res.data)
     } catch (err) {
-      setError(err.message)
-      console.error('Error fetching cart:', err)
+      const blockedByCors = err instanceof TypeError && err.message === 'Failed to fetch'
+      const isUnauthorized = /401|unauthorized|invalid.*token|expired.*token/i.test(String(err?.message || ''))
+      if (isUnauthorized) {
+        setCart(null)
+        setError('Please login to view your cart')
+      } else {
+        setError(blockedByCors ? 'Cannot reach backend. Check CORS/server status.' : err.message)
+        console.error('Error fetching cart:', err)
+      }
     } finally {
       setLoading(false)
     }
@@ -109,7 +117,10 @@ export function CartProvider({ children }) {
     }, 0)
   }, [cart])
 
-  const itemCount = cart?.items?.length || 0
+  const itemCount = (cart?.items || []).reduce(
+    (sum, item) => sum + Number(item.quantity || 0),
+    0
+  )
 
   return (
     <CartContext.Provider
@@ -134,7 +145,18 @@ export function CartProvider({ children }) {
 export function useCart() {
   const context = React.useContext(CartContext)
   if (!context) {
-    throw new Error('useCart must be used within CartProvider')
+    return {
+      cart: null,
+      loading: false,
+      error: null,
+      addToCart: async () => ({ success: false, error: 'Cart unavailable' }),
+      updateCartItem: async () => ({ success: false, error: 'Cart unavailable' }),
+      removeCartItem: async () => ({ success: false, error: 'Cart unavailable' }),
+      clearCart: async () => ({ success: false, error: 'Cart unavailable' }),
+      calculateTotal: () => 0,
+      itemCount: 0,
+      refetchCart: async () => {}
+    }
   }
   return context
 }

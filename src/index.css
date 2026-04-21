@@ -13,6 +13,7 @@
   body {
     @apply bg-cream text-charcoal font-sans;
     overflow-x: hidden;
+    position: relative;
   }
 
   ::selection {

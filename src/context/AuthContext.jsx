@@ -13,12 +13,31 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const savedToken = localStorage.getItem('authToken')
     const savedUser = localStorage.getItem('authUser')
-    
-    if (savedToken && savedUser) {
-      setToken(savedToken)
-      setUser(JSON.parse(savedUser))
+
+    const bootstrapAuth = async () => {
+      if (!savedToken || !savedUser) {
+        setLoading(false)
+        return
+      }
+
+      try {
+        const parsedUser = JSON.parse(savedUser)
+        const res = await api.getMe(savedToken)
+        const validatedUser = res?.data || parsedUser
+        setToken(savedToken)
+        setUser(validatedUser)
+        localStorage.setItem('authUser', JSON.stringify(validatedUser))
+      } catch {
+        setToken(null)
+        setUser(null)
+        localStorage.removeItem('authToken')
+        localStorage.removeItem('authUser')
+      } finally {
+        setLoading(false)
+      }
     }
-    setLoading(false)
+
+    bootstrapAuth()
   }, [])
 
   const register = useCallback(async (name, email, password, phone) => {

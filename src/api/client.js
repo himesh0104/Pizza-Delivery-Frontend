@@ -13,10 +13,20 @@ const getHeaders = (token = null) => {
   const headers = {
     'Content-Type': 'application/json'
   }
-  if (token) {
-    headers.Authorization = `Bearer ${token}`
+  // Fallback to localStorage if no token is passed
+  const fallbackToken = token || localStorage.getItem('authToken')
+  if (fallbackToken) {
+    headers.Authorization = `Bearer ${fallbackToken}`
   }
   return headers
+}
+
+const parseJsonSafely = async (res) => {
+  try {
+    return await res.json()
+  } catch {
+    return {}
+  }
 }
 
 export const api = {
@@ -146,8 +156,8 @@ export const api = {
     const res = await fetch(`${getBaseUrl()}/api/cart`, {
       headers: getHeaders(token)
     })
-    const json = await res.json()
-    if (!res.ok) throw new Error('Failed to fetch cart')
+    const json = await parseJsonSafely(res)
+    if (!res.ok) throw new Error(json.message || 'Failed to fetch cart')
     return json
   },
 
@@ -163,8 +173,8 @@ export const api = {
   },
 
   async updateCartItem(itemId, updates, token) {
-    const res = await fetch(`${getBaseUrl()}/api/cart/${itemId}`, {
-      method: 'PUT',
+    const res = await fetch(`${getBaseUrl()}/api/cart/update/${itemId}`, {
+      method: 'PATCH',
       headers: getHeaders(token),
       body: JSON.stringify(updates)
     })
@@ -174,7 +184,7 @@ export const api = {
   },
 
   async removeCartItem(itemId, token) {
-    const res = await fetch(`${getBaseUrl()}/api/cart/${itemId}`, {
+    const res = await fetch(`${getBaseUrl()}/api/cart/remove/${itemId}`, {
       method: 'DELETE',
       headers: getHeaders(token)
     })
@@ -210,8 +220,8 @@ export const api = {
     const res = await fetch(`${getBaseUrl()}/api/orders${q ? `?${q}` : ''}`, {
       headers: getHeaders(token)
     })
-    const json = await res.json()
-    if (!res.ok) throw new Error('Failed to fetch orders')
+    const json = await parseJsonSafely(res)
+    if (!res.ok) throw new Error(json.message || 'Failed to fetch orders')
     return json
   },
 
@@ -254,6 +264,73 @@ export const api = {
     })
     const json = await res.json()
     if (!res.ok) throw new Error(json.message || 'Failed to verify payment')
+    return json
+  },
+
+  async getMenu(params = {}) {
+    const q = new URLSearchParams(params).toString()
+    const res = await fetch(`${getBaseUrl()}/api/features/menu${q ? `?${q}` : ''}`)
+    const json = await res.json()
+    if (!res.ok) throw new Error(json.message || 'Failed to fetch menu')
+    return json
+  },
+
+  async getWishlist(token) {
+    const res = await fetch(`${getBaseUrl()}/api/features/wishlist`, {
+      headers: getHeaders(token)
+    })
+    const json = await parseJsonSafely(res)
+    if (!res.ok) throw new Error(json.message || 'Failed to fetch wishlist')
+    return json
+  },
+
+  async addWishlist(menuItemId, token) {
+    const res = await fetch(`${getBaseUrl()}/api/features/wishlist`, {
+      method: 'POST',
+      headers: getHeaders(token),
+      body: JSON.stringify({ menuItemId })
+    })
+    const json = await res.json()
+    if (!res.ok) throw new Error(json.message || 'Failed to add wishlist')
+    return json
+  },
+
+  async removeWishlist(menuItemId, token) {
+    const res = await fetch(`${getBaseUrl()}/api/features/wishlist/${menuItemId}`, {
+      method: 'DELETE',
+      headers: getHeaders(token)
+    })
+    const json = await res.json()
+    if (!res.ok) throw new Error(json.message || 'Failed to remove wishlist')
+    return json
+  },
+
+  async addReview(payload, token) {
+    const res = await fetch(`${getBaseUrl()}/api/features/reviews`, {
+      method: 'POST',
+      headers: getHeaders(token),
+      body: JSON.stringify(payload)
+    })
+    const json = await res.json()
+    if (!res.ok) throw new Error(json.message || 'Failed to add review')
+    return json
+  },
+
+  async getReviews(menuItemId) {
+    const res = await fetch(`${getBaseUrl()}/api/features/reviews/${menuItemId}`)
+    const json = await res.json()
+    if (!res.ok) throw new Error(json.message || 'Failed to fetch reviews')
+    return json
+  },
+
+  async validateCoupon(code, amount) {
+    const res = await fetch(`${getBaseUrl()}/api/features/coupon/validate`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ code, amount })
+    })
+    const json = await res.json()
+    if (!res.ok) throw new Error(json.message || 'Invalid coupon')
     return json
   }
 }

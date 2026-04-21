@@ -1,6 +1,9 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { useState } from 'react'
-import { menuCategories, menuItems } from '../data/menuData'
+import { useEffect, useMemo, useState } from 'react'
+import { api } from '../api/client'
+import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
+import { MenuItemSkeleton } from '../components/LoadingSkeletons'
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
@@ -12,19 +15,89 @@ const fadeUp = {
 }
 
 export default function MenuSection({ onAddToCart }) {
-  const [activeCategory, setActiveCategory] = useState('pizzas')
-  const [filter, setFilter] = useState('all') // 'all' | 'veg' | 'non-veg'
+  const { token, isAuthenticated } = useAuth()
+  const { pushToast } = useToast()
+  const [activeCategory, setActiveCategory] = useState('Sourdough Pizzas')
+  const [filter, setFilter] = useState('all')
+  const [search, setSearch] = useState('')
   const [expandedItem, setExpandedItem] = useState(null)
+  const [menuItems, setMenuItems] = useState([])
+  const [wishlistSet, setWishlistSet] = useState(new Set())
+  const [loading, setLoading] = useState(true)
+
+  const menuCategories = useMemo(() => {
+    const categories = [...new Set(menuItems.map((item) => item.category))]
+    return categories.map((category) => ({ id: category, label: category, icon: '🍽️' }))
+  }, [menuItems])
+
+  useEffect(() => {
+    let mounted = true
+    api
+      .getMenu()
+      .then((res) => {
+        if (!mounted) return
+        setMenuItems(res.data || [])
+      })
+      .catch(() => {
+        pushToast('Unable to load menu from server.', 'error')
+      })
+      .finally(() => {
+        if (mounted) setLoading(false)
+      })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!token) {
+      setWishlistSet(new Set())
+      return
+    }
+    api
+      .getWishlist(token)
+      .then((res) => {
+        const ids = new Set((res.data || []).map((entry) => entry.menuItemId))
+        setWishlistSet(ids)
+      })
+      .catch((err) => {
+        const unauthorized = /401|unauthorized|invalid.*token|expired.*token/i.test(String(err?.message || ''))
+        if (!unauthorized) {
+          pushToast('Unable to load wishlist.', 'error')
+        }
+      })
+  }, [token])
 
   const filteredItems = menuItems
-    .filter((item) => item.category === activeCategory)
+    .filter((item) => item.category === activeCategory || !activeCategory)
+    .filter((item) =>
+      search ? item.name.toLowerCase().includes(search.toLowerCase()) : true
+    )
     .filter((item) => {
       if (filter === 'all') return true
-      return filter === 'veg' ? item.type === 'veg' : item.type === 'non-veg'
+      return filter === 'veg'
+        ? String(item.vegType).toLowerCase() === 'veg'
+        : String(item.vegType).toLowerCase() === 'non_veg'
     })
 
+  const toggleWishlist = async (menuItemId) => {
+    if (!isAuthenticated || !token) return
+    const inWishlist = wishlistSet.has(menuItemId)
+    const updated = new Set(wishlistSet)
+    if (inWishlist) {
+      await api.removeWishlist(menuItemId, token)
+      updated.delete(menuItemId)
+      pushToast('Removed from wishlist.')
+    } else {
+      await api.addWishlist(menuItemId, token)
+      updated.add(menuItemId)
+      pushToast('Added to wishlist.', 'success')
+    }
+    setWishlistSet(updated)
+  }
+
   return (
-    <section id="menu" className="section-padding bg-cream-light">
+    <section id="menu" className="section-padding bg-cream-light relative">
       <div className="max-w-5xl mx-auto">
         {/* Header */}
         <motion.div
@@ -43,6 +116,16 @@ export default function MenuSection({ onAddToCart }) {
           </p>
         </motion.div>
 
+        <div className="max-w-md mx-auto mb-8">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search menu..."
+            className="w-full px-4 py-3 border border-charcoal/15 bg-white/60 text-sm focus:outline-none focus:border-olive"
+          />
+        </div>
+
         {/* Category Tabs */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -51,15 +134,15 @@ export default function MenuSection({ onAddToCart }) {
           transition={{ delay: 0.2, duration: 0.6 }}
           className="flex flex-wrap justify-center gap-2 md:gap-4 mb-8"
         >
-          {menuCategories.map((cat) => (
+          {menuCategories.map((cat, idx) => (
             <button
-              key={cat.id}
+              key={cat.id || idx}
               onClick={() => {
-                setActiveCategory(cat.id)
+                setActiveCategory(cat.id || cat.label)
                 setExpandedItem(null)
               }}
               className={`px-4 md:px-6 py-2 text-xs md:text-sm tracking-[0.1em] uppercase transition-all duration-500 ${
-                activeCategory === cat.id
+                activeCategory === (cat.id || cat.label)
                   ? 'bg-charcoal text-cream'
                   : 'text-charcoal/50 hover:text-charcoal border border-transparent hover:border-charcoal/20'
               }`}
@@ -103,14 +186,20 @@ export default function MenuSection({ onAddToCart }) {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
           >
-            {filteredItems.length === 0 ? (
+            {loading ? (
+              <div>
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <MenuItemSkeleton key={idx} />
+                ))}
+              </div>
+            ) : filteredItems.length === 0 ? (
               <div className="py-16 text-center text-charcoal/30 font-script text-xl">
                 No items here... yet.
               </div>
             ) : (
               filteredItems.map((item, i) => (
                 <motion.div
-                  key={item.id}
+                  key={item.id || i}
                   initial="hidden"
                   whileInView="visible"
                   viewport={{ once: true, margin: '-30px' }}
@@ -127,16 +216,21 @@ export default function MenuSection({ onAddToCart }) {
                         <div className="flex items-center gap-3 mb-1">
                           {/* Veg/Non-veg dot */}
                           <span className={`w-2 h-2 rounded-sm border flex-shrink-0 ${
-                            item.type === 'veg' ? 'border-green-700 bg-green-700' : 'border-red-700 bg-red-700'
+                            String(item.vegType).toLowerCase() === 'veg' ? 'border-green-700 bg-green-700' : 'border-red-700 bg-red-700'
                           }`} />
                           <h3 className="font-serif text-lg md:text-xl group-hover:text-olive transition-colors duration-300 truncate">
                             {item.name}
                           </h3>
-                          {item.isSignature && (
-                            <span className="hidden sm:inline-block font-script text-gold text-xs whitespace-nowrap">
-                              ★ Signature
-                            </span>
-                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              toggleWishlist(item.id)
+                            }}
+                            className="hidden sm:inline-block text-xs text-charcoal/50 hover:text-red-500"
+                          >
+                            {wishlistSet.has(item.id) ? '♥ Saved' : '♡ Save'}
+                          </button>
                         </div>
                         <p className="text-charcoal/45 text-sm ml-5 line-clamp-1 group-hover:text-charcoal/60 transition-colors">
                           {item.description}
@@ -145,7 +239,7 @@ export default function MenuSection({ onAddToCart }) {
 
                       {/* Price + expand indicator */}
                       <div className="flex items-center gap-4 flex-shrink-0">
-                        <span className="font-serif text-lg text-charcoal/70">₹{item.price}</span>
+                            <span className="font-serif text-lg text-charcoal/70">₹{Math.round(Number(item.price || 0))}</span>
                         <motion.svg
                           xmlns="http://www.w3.org/2000/svg"
                           fill="none"
@@ -186,7 +280,7 @@ export default function MenuSection({ onAddToCart }) {
                               Ingredients
                             </p>
                             <div className="flex flex-wrap gap-2">
-                              {item.ingredients.map((ing) => (
+                              {(item.ingredients || []).map((ing) => (
                                 <span
                                   key={ing}
                                   className="px-3 py-1 text-xs text-charcoal/60 border border-charcoal/10 bg-cream/80"
@@ -205,7 +299,7 @@ export default function MenuSection({ onAddToCart }) {
                             }}
                             className="btn-primary text-xs"
                           >
-                            Add to Order — ₹{item.price}
+                            Add to Order — ₹{Math.round(Number(item.price || 0))}
                           </button>
                         </div>
                       </motion.div>
